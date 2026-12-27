@@ -183,4 +183,18 @@ else
   echo "::warning::未找到 $RUST_MK，跳过 rust 修复"
 fi
 
+
+# ---- OAF (OpenAppFilter) 试验编译：L7 APP + 时段 + 主机 + 随机MAC自动纳管 ----
+# 仅用于验证 kernel 6.18.64 兼容性，不预启用；由 configs/common.config 决定是否编入
+if [ ! -d "package/OpenAppFilter/luci-app-oaf" ]; then
+  rm -rf package/OpenAppFilter
+  if git clone --depth 1 https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter >/dev/null 2>&1; then
+    echo "✅ OAF 源码 -> package/OpenAppFilter"
+  else
+    echo "::warning::OAF 拉取失败，跳过"
+  fi
+else
+  echo "跳过 OAF：已存在"
+fi
+
 echo "diy-part1.sh 完成（honk 源码 + 上网时间控制 + QModem + rust 修复）"
