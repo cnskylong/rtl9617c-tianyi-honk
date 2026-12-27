@@ -119,6 +119,25 @@ if [ -f "$HONK_CARGO" ]; then
   fi
 fi
 
+# 修复 honk 依赖 MSRV 与 OpenWrt rust 工具链的冲突：
+# daeuniverse/openwrt-packages 的 honk/build.sh 直接用 cargo build，未锁
+# Cargo.lock，会拉到 aya 0.16.x（要求 rustc >= 1.98.0），而 ImmortalWrt
+# 工具链提供 rustc 1.96.1，导致 "rustc 1.96.1 is not supported by ..." 失败。
+# 加 --ignore-rust-version 忽略 MSRV 声明直接编译；若编译期真用到 1.98
+# 新特性，再回退到锁定兼容 aya 版本的方案。
+HONK_BUILD_SH="$HONK_PKG_DIR/build.sh"
+if [ -f "$HONK_BUILD_SH" ]; then
+  if ! grep -q -- '--ignore-rust-version' "$HONK_BUILD_SH"; then
+    sed -i 's/\bcargo build /cargo build --ignore-rust-version /g' "$HONK_BUILD_SH"
+  fi
+  if grep -q -- '--ignore-rust-version' "$HONK_BUILD_SH"; then
+    echo "✅ honk build.sh 已加 --ignore-rust-version"
+  else
+    echo "::error::honk build.sh 补丁未生效"
+    exit 1
+  fi
+fi
+
 # ---- 上网时间控制（TimouL v4.0.2，随本仓库提供，已内嵌中文与 tc-temp-allow）----
 TC_SRC="$GITHUB_WORKSPACE/package/custom/luci-app-timecontrol"
 if [ -f "$TC_SRC/Makefile" ]; then
