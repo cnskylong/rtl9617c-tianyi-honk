@@ -495,6 +495,29 @@ jobs:
           rm -f sha256sums
           sha256sum * > sha256sums 2>/dev/null || true
 
+      - name: Collect OAF kernel module for compatibility check
+        if: ${{ steps.organize.outputs.status == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/oaf-check"
+          find "$CACHE_ROOT" -name 'oaf.ko' -type f -exec cp -v {} "$GITHUB_WORKSPACE/oaf-check/" \; 2>/dev/null || true
+          find "$CACHE_ROOT/bin/packages" -type f \( -name 'kmod-oaf*.apk' -o -name 'appfilter*.apk' -o -name 'luci-app-oaf*.apk' \) -exec cp -v {} "$GITHUB_WORKSPACE/oaf-check/" \; 2>/dev/null || true
+          echo "== OAF check files =="
+          ls -lh "$GITHUB_WORKSPACE/oaf-check/"
+          for ko in "$GITHUB_WORKSPACE/oaf-check"/oaf.ko; do
+            [ -f "$ko" ] || continue
+            echo "== oaf.ko modinfo =="
+            strings "$ko" | grep -E '^(vermagic|depends|name):' | head -10
+          done
+
+      - name: Upload OAF module check
+        if: ${{ steps.organize.outputs.status == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: oaf-module-${{ matrix.key }}
+          path: ${{ github.workspace }}/oaf-check/
+          if-no-files-found: warn
+
       - name: Upload firmware directory
         if: ${{ steps.organize.outputs.status == 'success' }}
         uses: actions/upload-artifact@v4
