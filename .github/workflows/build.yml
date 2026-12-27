@@ -139,6 +139,9 @@ jobs:
           export PATH="$(dirname "$RUSTUP_BIN"):$PATH"
           TARGET=aarch64-unknown-linux-musl
           rustup target add "$TARGET"
+          # honk v0.1.0-beta.8 的 rust-toolchain.toml 固定 1.100.0，
+          # 且其 aya 0.16 依赖要求 rustc >= 1.98.0；提前装好工具链与 musl target
+          rustup toolchain install 1.100.0 --profile minimal --target "$TARGET"
           SYSROOT=$(rustc --print sysroot)
           if [ ! -d "$SYSROOT/lib/rustlib/$TARGET/lib" ]; then
             echo "::error::Rust target $TARGET 的 std 未就绪（$SYSROOT）"
