@@ -142,12 +142,26 @@ jobs:
           # honk v0.1.0-beta.8 的 rust-toolchain.toml 固定 1.100.0，
           # 且其 aya 0.16 依赖要求 rustc >= 1.98.0；提前装好工具链与 musl target
           rustup toolchain install 1.100.0 --profile minimal --target "$TARGET"
+          # honk-core 的 ebpf feature 会调用 ci/ebpf-objects.sh，用
+          # crates/honk-ebpf/rust-toolchain.toml 固定的 nightly-2026-10-20
+          # 以 -Zbuild-std=core 编译 eBPF 对象，需要 rust-src / llvm-tools 与 bpf-linker
+          EBPF_CHANNEL=nightly-2026-10-20
+          rustup toolchain install "$EBPF_CHANNEL" --profile minimal \
+            --component rust-src --component llvm-tools
+          BPF_LINKER_VERSION=0.11.0
+          BPF_LINKER_SHA256=10f62ba9ab7e544d538370552660efcb4f1a19153d5752bbf0f6b51f3bada450
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
+            -o "$RUNNER_TEMP/bpf-linker.tar.zst" \
+            "https://github.com/aya-rs/bpf-linker/releases/download/v$BPF_LINKER_VERSION/bpf-linker-x86_64-unknown-linux-musl.tar.zst"
+          echo "$BPF_LINKER_SHA256  $RUNNER_TEMP/bpf-linker.tar.zst" | sha256sum -c -
+          zstd -dc "$RUNNER_TEMP/bpf-linker.tar.zst" | tar -xf - -C "$HOME/.cargo/bin"
+          bpf-linker --version
           SYSROOT=$(rustc --print sysroot)
           if [ ! -d "$SYSROOT/lib/rustlib/$TARGET/lib" ]; then
             echo "::error::Rust target $TARGET 的 std 未就绪（$SYSROOT）"
             exit 1
           fi
-          echo "Rust target 就绪: $TARGET"
+          echo "Rust target 就绪: $TARGET；eBPF 工具链 $EBPF_CHANNEL + bpf-linker $BPF_LINKER_VERSION 就绪"
 
       - name: Clone upstream source
         run: |
