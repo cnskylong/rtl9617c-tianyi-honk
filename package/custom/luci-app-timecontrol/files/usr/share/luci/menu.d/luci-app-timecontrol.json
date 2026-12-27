@@ -1,0 +1,29 @@
+{
+  "admin/services/timecontrol": {
+    "title": "上网时间控制",
+    "order": 60,
+    "action": {
+      "type": "view",
+      "path": "timecontrol/basic"
+    },
+    "depends": {
+      "acl": ["luci-app-timecontrol"]
+    }
+  },
+  "admin/services/timecontrol/basic": {
+    "title": "基本设置",
+    "order": 10,
+    "action": {
+      "type": "view",
+      "path": "timecontrol/basic"
+    }
+  },
+  "admin/services/timecontrol/log": {
+    "title": "日志",
+    "order": 40,
+    "action": {
+      "type": "view",
+      "path": "timecontrol/log"
+    }
+  }
+}

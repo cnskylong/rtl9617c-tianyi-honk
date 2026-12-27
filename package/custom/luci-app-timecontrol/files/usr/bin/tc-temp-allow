@@ -1,0 +1,40 @@
+#!/bin/sh
+# tc-temp-allow <IP> [分钟数，默认30]
+# 临时放行 timecontrol 中的某台受控设备，到期自动恢复阻断；不改动其他设备与配额记录。
+ip="$1"
+mins="${2:-30}"
+[ -n "$ip" ] || { echo "usage: tc-temp-allow <ip> [minutes]"; exit 1; }
+case "$ip" in
+	[0-9]*.[0-9]*.[0-9]*.[0-9]*) ;;
+	*) echo "invalid IPv4: $ip"; exit 1 ;;
+esac
+case "$mins" in
+	''|*[!0-9]*) echo "invalid minutes: $mins"; exit 1 ;;
+esac
+[ "$mins" -ge 1 ] 2>/dev/null || { echo "minutes must be >= 1"; exit 1; }
+
+sec=$(uci -q show timecontrol | grep -F ".mac='$ip'" | sed -n "s/^timecontrol\.\(@device\[[0-9]*\]\)\.mac=.*/\1/p" | head -1)
+[ -n "$sec" ] || { echo "no timecontrol rule for $ip"; exit 1; }
+orig=$(uci -q get "timecontrol.$sec.enable")
+[ "$orig" = "1" ] || { echo "rule for $ip is already disabled"; exit 1; }
+
+state="/var/tc-temp-allow.$(echo "$ip" | tr . _)"
+[ ! -f "$state" ] || { echo "temporary allow already active for $ip"; exit 1; }
+echo "$sec" > "$state"
+
+uci set "timecontrol.$sec.enable=0"
+uci commit timecontrol
+/etc/init.d/timecontrol restart >/dev/null 2>&1
+logger -t tc-temp-allow "temporary allow $ip for ${mins} min"
+echo "allowed $ip for ${mins} min (will auto-restore)"
+
+(
+	sleep $((mins * 60))
+	[ -f "$state" ] || exit 0
+	s=$(cat "$state")
+	uci set "timecontrol.$s.enable=1"
+	uci commit timecontrol
+	/etc/init.d/timecontrol restart >/dev/null 2>&1
+	rm -f "$state"
+	logger -t tc-temp-allow "temporary allow ended, restored block for $ip"
+) >/dev/null 2>&1 &
