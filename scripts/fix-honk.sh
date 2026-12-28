@@ -1,4 +1,4 @@
-# 参照 bro0k/rtl9617c-immortalwrt .github/fix-honk.sh（k8s 内置 sch_ingress 兼容）
+# 参照 bro0k/rtl9617c-immortalwrt .github/fix-honk.sh（内核内置 sch_ingress 兼容）
 #!/bin/sh
 set -eu
 file=${1:-/usr/share/honk/control.sh}
