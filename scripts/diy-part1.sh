@@ -1,6 +1,6 @@
 #!/bin/bash
 # ================================================
-# diy-part1.sh —— 拉取 honk 源码并部署上网时间控制插件
+# diy-part1.sh —— 参照 bro0k/rtl9617c-immortalwrt：预编译 honk + 内置模块兼容修复
 # 已移除：luci-app-openclash、fw876/helloworld（SSR Plus 全套代理核心）
 #
 # 运行目录：上游源码根目录；时机：feeds install 之后、加载 .config 之前
@@ -92,59 +92,6 @@ else
   echo "::error::未找到 $HONK_CONTROL，请检查 honkfeed 是否安装"
   exit 1
 fi
-  exit 1
-fi
-
-# 修复 honk v0.1.0-beta.8 的 Cargo workspace 清单冲突：
-# crates/honk-outbound 与 crates/honk-core 都声明 honk-ebpf-common =
-# { workspace = true, default-features = false }，但根 Cargo.toml 的
-# [workspace.dependencies] 未声明 default-features，新版 cargo 报
-# "`default-features = false` cannot override workspace's `default-features`"。
-# 在根依赖显式补 default-features = false（两个下游 crate 的意图一致）。
-HONK_CARGO="$HONK_PKG_DIR/src/Cargo.toml"
-if [ -f "$HONK_CARGO" ]; then
-  sed -i 's|^honk-ebpf-common = { path = "crates/honk-ebpf-common" }$|honk-ebpf-common = { path = "crates/honk-ebpf-common", default-features = false }|' "$HONK_CARGO"
-  if grep -q 'honk-ebpf-common = { path = "crates/honk-ebpf-common", default-features = false }' "$HONK_CARGO"; then
-    echo "✅ honk Cargo.toml 已补 default-features = false"
-  else
-    echo "::error::honk Cargo.toml 补丁未生效"
-    exit 1
-  fi
-fi
-
-# 修复 honk 依赖 MSRV 与 OpenWrt rust 工具链的冲突：
-# honk v0.1.0-beta.8 的 rust-toolchain.toml 固定 1.100.0，且其 workspace
-# 依赖 aya 0.16 / aya-obj 0.6 / aya-log 0.4 要求 rustc >= 1.98.0；而
-# ImmortalWrt SDK 自带 rustc 1.96.1，若抢在 PATH 前面会导致
-# "rustc 1.96.1 is not supported by ..." 或 1.98+ 语法编译失败。
-# 工作流已通过 rustup 安装 honk 要求的 1.100.0 工具链与 musl target，
-# 这里让 build.sh 优先使用 $HOME/.cargo/bin 下的 rustup shim，并显式
-# 以 cargo +1.100.0 编译 honk-core（eBPF 子工程仍由其 rust-toolchain.toml
-# 选择 nightly，不受影响）。
-HONK_BUILD_SH="$HONK_PKG_DIR/build.sh"
-if [ -f "$HONK_BUILD_SH" ]; then
-  if ! grep -q 'export PATH="$HOME/.cargo/bin:$PATH"' "$HONK_BUILD_SH"; then
-    sed -i '/^set -eu$/a export PATH="$HOME/.cargo/bin:$PATH"' "$HONK_BUILD_SH"
-  fi
-  sed -i 's/\bcargo build /cargo +1.100.0 build /g' "$HONK_BUILD_SH"
-  if grep -q 'cargo +1.100.0 build' "$HONK_BUILD_SH"; then
-    echo "✅ honk build.sh 已显式使用 rustup 1.100.0 工具链"
-  else
-    echo "::error::honk build.sh 补丁未生效"
-    exit 1
-  fi
-fi
-
-# ---- 上网时间控制（TimouL v4.0.2，随本仓库提供，已内嵌中文与 tc-temp-allow）----
-TC_SRC="$GITHUB_WORKSPACE/package/custom/luci-app-timecontrol"
-if [ -f "$TC_SRC/Makefile" ]; then
-  rm -rf "$PKG_DIR/luci-app-timecontrol"
-  cp -r "$TC_SRC" "$PKG_DIR/luci-app-timecontrol"
-  echo "✅ luci-app-timecontrol -> $PKG_DIR/luci-app-timecontrol"
-else
-  echo "::error::未找到 $TC_SRC/Makefile"
-  exit 1
-fi
 
 # ---- QModem：整个仓库作为 feed 拉取（多包子目录结构）----
 QMODEM_DIR="$PKG_DIR/qmodem-feed"
@@ -176,4 +123,4 @@ else
   echo "::warning::未找到 $RUST_MK，跳过 rust 修复"
 fi
 
-echo "diy-part1.sh 完成（honkfeed 内置模块修复 + 上网时间控制 + QModem + rust 修复）"
+echo "diy-part1.sh 完成（honkfeed 内置模块修复 + QModem + rust 修复）"
