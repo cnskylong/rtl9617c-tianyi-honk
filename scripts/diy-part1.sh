@@ -82,23 +82,16 @@ EOF
 # 旧 linkease/ddnsto-openwrt 已停止维护（0.3.x 二进制不可用、界面英文且缺少
 # 新功能），不再从该仓库拉取，也不再改写二进制版本/下载源。
 
-# ---- honk 源码（daeuniverse/openwrt-packages 的 honk/Makefile 要求 ./src）----
-HONK_PKG_DIR="feeds/daeuniverse/honk"
-HONK_TAG="${HONK_TAG:-v0.1.0-beta.8}"
-if [ -f "$HONK_PKG_DIR/Makefile" ]; then
-  if [ ! -f "$HONK_PKG_DIR/src/Cargo.toml" ]; then
-    rm -rf "$HONK_PKG_DIR/src"
-    if git clone --depth 1 -b "$HONK_TAG" https://github.com/daeuniverse/honk.git "$HONK_PKG_DIR/src" >/dev/null 2>&1; then
-      echo "✅ honk 源码 -> $HONK_PKG_DIR/src ($HONK_TAG)"
-    else
-      echo "::error::honk 源码拉取失败，编译将失败"
-      exit 1
-    fi
-  else
-    echo "跳过 honk：源码已存在"
-  fi
+# ---- honk（参照 bro0k/rtl9617c-immortalwrt）：内置内核模块检测修复 ----
+# kenzok8/openwrt-honk 的 control.sh 仅检查可加载模块；内核内置 sch_ingress
+# 时系统检查会误报，按 bro0k/.github/fix-honk.sh 注入 module_builtin()
+HONK_CONTROL="feeds/honkfeed/honk/files/control.sh"
+if [ -f "$HONK_CONTROL" ]; then
+  sh "$GITHUB_WORKSPACE/scripts/fix-honk.sh" "$HONK_CONTROL"
 else
-  echo "::error::未找到 feeds/daeuniverse/honk/Makefile，请检查 daeuniverse feed"
+  echo "::error::未找到 $HONK_CONTROL，请检查 honkfeed 是否安装"
+  exit 1
+fi
   exit 1
 fi
 
@@ -183,4 +176,4 @@ else
   echo "::warning::未找到 $RUST_MK，跳过 rust 修复"
 fi
 
-echo "diy-part1.sh 完成（honk 源码 + 上网时间控制 + QModem + rust 修复）"
+echo "diy-part1.sh 完成（honkfeed 内置模块修复 + 上网时间控制 + QModem + rust 修复）"
