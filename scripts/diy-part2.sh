@@ -208,7 +208,7 @@ else
   exit 1
 fi
 
-# 自带 BTF 的内核用 vmlinux-btf-builtin 满足 honk 依赖；
+# 自带 BTF 的内核（CONFIG_DEBUG_INFO_BTF=y）供 honk eBPF 使用；
 # 显式关闭需要精确匹配 25.12.7 / 6.12.122 内核的实体 vmlinux-btf 包。
 if [ -f .config ]; then
   sed -i '/^CONFIG_PACKAGE_vmlinux-btf=/d; /^# CONFIG_PACKAGE_vmlinux-btf is not set/d' .config
@@ -220,7 +220,7 @@ fi
 mkdir -p files/etc/uci-defaults
 cat > files/etc/uci-defaults/zz-honk-disable <<'UCI_EOF'
 #!/bin/sh
-[ -f /etc/config/honk ] && uci -q set honk.config.enabled=0
+[ -f /etc/config/honk ] && uci -q set honk.main.enabled=0
 uci -q commit honk 2>/dev/null || true
 rm -f /etc/uci-defaults/zz-honk-disable
 exit 0
